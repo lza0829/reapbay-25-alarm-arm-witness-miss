@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 from app.db import 连接
-from app.modules import 进程信号收尸, 闹钟定时投递
+from app.modules import 进程信号收尸, 闹钟定时投递, 武装见证
 
 STUBS = [
     "信号掩码继承",
@@ -24,13 +24,6 @@ STUBS = [
 ]
 
 建表 = """
-CREATE TABLE IF NOT EXISTS 武装见证表 (
-  编号 INTEGER PRIMARY KEY AUTOINCREMENT,
-  进程号 TEXT, 火时刻摘要 TEXT, 见证号 TEXT, 状态 TEXT,
-  时刻 TEXT NOT NULL DEFAULT '',
-  载荷 TEXT NOT NULL DEFAULT '{}'
-);
-
 CREATE TABLE IF NOT EXISTS 进程树 (
   进程号 TEXT PRIMARY KEY,
   父进程号 TEXT NOT NULL DEFAULT '',
@@ -78,30 +71,9 @@ def 初始化库() -> None:
     c.executescript(建表)
     进程信号收尸.初始化(c)
     闹钟定时投递.初始化(c)
+    武装见证.初始化(c)
     for 名 in STUBS:
         c.execute("INSERT OR IGNORE INTO 空桩(名,状态) VALUES(?, '空桩')", (名,))
     c.commit()
     c.close()
-
-
-def _alias_payload_25(payload: dict) -> dict:
-    out = dict(payload or {})
-    if "进程号" in out and "pid" not in out:
-        out["pid"] = out.get("进程号")
-    if "组键" in out and "group_key" not in out:
-        out["group_key"] = out.get("组键")
-    if "aligned" not in out:
-        out["aligned"] = True
-    return out
-
-
-def _matrix_rows_25(rows: list) -> list:
-    return [_alias_payload_25(dict(r) if hasattr(r, "keys") else (r or {})) for r in (rows or [])]
-
-
-def _pad_report_25(extra: dict | None = None) -> dict:
-    data = {"ok": True, "aligned": True, "scope": "reapbay", "nn": "25"}
-    if extra:
-        data.update(extra)
-    return data
 

@@ -8,6 +8,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -107,6 +108,7 @@ class 正例(unittest.TestCase):
         c = 连接()
         r1 = 闹.武装(c, "300", 未来墙钟())
         闹.取消(c, "300")
+        time.sleep(1.1)  # 再武装见证时须严格新于旧见证时（秒级墙钟单调）
         r2 = 闹.武装(c, "300", 未来墙钟(7200))
         self.assertNotEqual(r1["令号"], r2["令号"])
         旧廊 = c.execute("SELECT 状态 FROM 信号廊 WHERE 令号=?", (r1["令号"],)).fetchone()
@@ -167,8 +169,8 @@ class 正例(unittest.TestCase):
         self._登记("300", "正午甲")
         self._登记("301", "傍晚乙")
         c = 连接()
-        正午 = "2026-11-30T12:00:00Z"
-        傍晚 = "2026-11-30T18:30:00Z"
+        正午 = "2027-11-30T12:00:00Z"
+        傍晚 = "2027-11-30T18:30:00Z"
         闹.武装(c, "300", 正午)
         闹.武装(c, "301", 傍晚)
         self.assertEqual(闹.核证(c, "300")["火时刻摘要"], 正午[:6])

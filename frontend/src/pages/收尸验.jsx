@@ -14,6 +14,7 @@ export default function 收尸验() {
         { 项: "valid", 值: String(v.valid) },
         { 项: "口径", 值: v.口径 },
         { 项: "闹钟口径", 值: v.闹钟口径 || "—" },
+        { 项: "见证口径", 值: v.见证口径 || "—" },
         { 项: "僵尸数", 值: v.僵尸数 },
         { 项: "待收数", 值: v.待收数 },
       ]
@@ -21,6 +22,7 @@ export default function 收尸验() {
   const 幽灵 = (v?.幽灵僵尸无队 || []).map((x) => ({ 进程号: x }));
   const 多队 = (v?.队列无对应僵尸 || []).map((x) => ({ 进程号: x }));
   const 闹钟差异 = v?.闹钟幽灵投差异 || [];
+  const 见证差异 = v?.武装见证差异 || [];
   return (
     <div>
       <h1 className="题">收尸验</h1>
@@ -62,6 +64,18 @@ export default function 收尸验() {
           { key: "情形", title: "情形" },
         ]}
         rows={闹钟差异}
+        empty="无"
+      />
+      <h2 className="节题">武装见证缺口区（武装见证空，错码 + 进程号；与幽灵投分叠）</h2>
+      <Table
+        columns={[
+          { key: "差异键", title: "差异键" },
+          { key: "错码", title: "错码" },
+          { key: "进程号", title: "进程号" },
+          { key: "令号", title: "令号" },
+          { key: "情形", title: "情形" },
+        ]}
+        rows={见证差异}
         empty="无"
       />
     </div>

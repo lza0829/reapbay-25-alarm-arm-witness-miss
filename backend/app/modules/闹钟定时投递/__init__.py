@@ -27,6 +27,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 
 from app.modules.进程信号收尸 import 收尸异常, 事务, 现在
+from app.modules import 武装见证 as 见证
 
 __all__ = [
     "口径名",
@@ -42,6 +43,7 @@ __all__ = [
     "列武装",
     "幽灵扫描",
     "演示抽证",
+    "演示揭见证",
 ]
 
 口径名 = "墙钟证据行臂"
@@ -60,8 +62,13 @@ def _幽灵(细目: str) -> 闹钟异常:
     return 闹钟异常(f"{错码}：{细目}")
 
 
+def _转见证错(e: 见证.见证异常) -> 闹钟异常:
+    """见证缺口错码「武装见证空」原样透传，不被闹钟幽灵投收编。"""
+    return 闹钟异常(str(e))
+
+
 def 初始化(c: sqlite3.Connection) -> None:
-    
+
     c.execute(
         "CREATE TABLE IF NOT EXISTS 闹钟定时证 ("
         "进程号 TEXT PRIMARY KEY, "
@@ -70,12 +77,13 @@ def 初始化(c: sqlite3.Connection) -> None:
         "核对位 TEXT NOT NULL, "
         "武装时 TEXT NOT NULL)"
     )
-    
+    见证.初始化(c)
     c.execute("DELETE FROM 空桩 WHERE 名='闹钟定时投递'")
 
 
 def 复位(c: sqlite3.Connection) -> None:
     c.execute("DELETE FROM 闹钟定时证")
+    见证.复位(c)
 
 
 def _解析墙钟(s: object) -> datetime:
@@ -105,8 +113,7 @@ def _查进程(c: sqlite3.Connection, 进程号: str) -> sqlite3.Row:
 
 
 def 武装(c: sqlite3.Connection, 进程号: str, 火时刻: str) -> dict:
-    _ = _bf_gate_25(None, "")
-    """同票落证据行与待时廊令；半截失败整笔回滚，退回未武装水位。"""
+    """同票落证据行、待时廊令与武装见证；半截失败整笔回滚，退回未武装水位。"""
     dt = _解析墙钟(火时刻)
     ts = 现在()
     if dt < datetime.now(timezone.utc).replace(microsecond=0):
@@ -128,8 +135,12 @@ def 武装(c: sqlite3.Connection, 进程号: str, 火时刻: str) -> dict:
                 "VALUES(?,?, 'SIGALRM', '待时', ?, '闹钟待时')",
                 (令号, 进程号, ts),
             )
+            try:
+                证 = 见证.落见证(c, 进程号, 令号, 火时刻, ts)
+            except 见证.见证异常 as e:
+                raise _转见证错(e) from e
     except sqlite3.IntegrityError as e:
-        
+
         raise _幽灵("武装冲突，重复武装须先取消") from e
     return {
         "ok": True,
@@ -140,11 +151,14 @@ def 武装(c: sqlite3.Connection, 进程号: str, 火时刻: str) -> dict:
         "核对位": 位,
         "武装态": "已武装",
         "已投灯": False,
+        "见证有无": True,
+        "见证号": 证["见证号"],
+        "见证时": 证["见证时"],
     }
 
 
 def 改火时刻(c: sqlite3.Connection, 进程号: str, 新火时刻: str) -> dict:
-    """改火时刻不抬世代、不换令号；无证或核对位不符即整拒，败方回武装前水位。"""
+    """改火时刻不抬世代、不换令号；先读同票武装见证，无证/不同票整拒，败方回武装前水位。"""
     dt = _解析墙钟(新火时刻)
     if dt < datetime.now(timezone.utc).replace(microsecond=0):
         raise _幽灵("新火时刻已过，拒改时")
@@ -154,6 +168,10 @@ def 改火时刻(c: sqlite3.Connection, 进程号: str, 新火时刻: str) -> di
             raise _幽灵("无墙钟证据行，改时整拒")
         if 证["核对位"] != _核对位(证["进程号"], 证["令号"], 证["火时刻"]):
             raise _幽灵("证据核对位不符（疑似手改），改时整拒")
+        try:
+            见 = 见证.认见证(c, 进程号, 证["令号"], 证["火时刻"])
+        except 见证.见证异常 as e:
+            raise _转见证错(e) from e
         新位 = _核对位(进程号, 证["令号"], 新火时刻)
         cur = c.execute(
             "UPDATE 闹钟定时证 SET 火时刻=?, 核对位=? WHERE 进程号=?",
@@ -167,6 +185,7 @@ def 改火时刻(c: sqlite3.Connection, 进程号: str, 新火时刻: str) -> di
         )
         if cur.rowcount != 1:
             raise _幽灵("待时廊令缺失，改时整拒")
+        见证.改时同步(c, 进程号, 证["令号"], 新火时刻)
     return {
         "ok": True,
         "进程号": 进程号,
@@ -176,11 +195,14 @@ def 改火时刻(c: sqlite3.Connection, 进程号: str, 新火时刻: str) -> di
         "核对位": 新位,
         "武装态": "已武装",
         "已投灯": False,
+        "见证有无": True,
+        "见证号": 见["见证号"],
+        "见证时": 见["见证时"],
     }
 
 
 def 取消(c: sqlite3.Connection, 进程号: str) -> dict:
-    """取消同票清证据；再武装须新令号，旧廊令永不复活。"""
+    """取消同票清证据并清见证；再武装须新令号、新见证时严格新于旧，旧廊令永不复活。"""
     ts = 现在()
     with 事务(c):
         证 = c.execute("SELECT * FROM 闹钟定时证 WHERE 进程号=?", (进程号,)).fetchone()
@@ -188,6 +210,10 @@ def 取消(c: sqlite3.Connection, 进程号: str) -> dict:
             raise _幽灵("无墙钟证据行，取消整拒")
         if 证["核对位"] != _核对位(证["进程号"], 证["令号"], 证["火时刻"]):
             raise _幽灵("证据核对位不符（疑似手改），取消整拒")
+        try:
+            见证.认见证(c, 进程号, 证["令号"], 证["火时刻"])
+        except 见证.见证异常 as e:
+            raise _转见证错(e) from e
         cur = c.execute(
             "UPDATE 信号廊 SET 状态='已取消', 说明='闹钟取消' "
             "WHERE 令号=? AND 状态='待时'",
@@ -196,11 +222,12 @@ def 取消(c: sqlite3.Connection, 进程号: str) -> dict:
         if cur.rowcount != 1:
             raise _幽灵("待时廊令缺失，取消整拒")
         c.execute("DELETE FROM 闹钟定时证 WHERE 进程号=?", (进程号,))
-    return {"ok": True, "进程号": 进程号, "令号": 证["令号"], "武装态": "未武装", "已投灯": False}
+        见证.清见证(c, 进程号, 证["令号"])
+    return {"ok": True, "进程号": 进程号, "令号": 证["令号"], "武装态": "未武装", "已投灯": False, "见证有无": False}
 
 
 def 触发到期(c: sqlite3.Connection, 进程号: str, 时刻: datetime | None = None) -> dict:
-    """单进程到期：证据核回才投；抽证/手改/廊令缺失一律整拒，灯不假亮。"""
+    """单进程到期：先叼住同票武装见证，再核证据行才投；见证缺口/抽证/手改/廊令缺失整拒，灯不假亮。"""
     now = 时刻 or datetime.now(timezone.utc).replace(microsecond=0)
     ts = 现在()
     with 事务(c):
@@ -209,6 +236,10 @@ def 触发到期(c: sqlite3.Connection, 进程号: str, 时刻: datetime | None 
             raise _幽灵("无墙钟证据行，到期整拒")
         if 证["核对位"] != _核对位(证["进程号"], 证["令号"], 证["火时刻"]):
             raise _幽灵("证据核对位不符（疑似手改），到期整拒")
+        try:
+            见 = 见证.认见证(c, 进程号, 证["令号"], 证["火时刻"])
+        except 见证.见证异常 as e:
+            raise _转见证错(e) from e
         火 = datetime.strptime(证["火时刻"], 墙钟格式).replace(tzinfo=timezone.utc)
         if 火 > now:
             raise _幽灵(f"未到火时刻 {证['火时刻']}，到期整拒")
@@ -218,16 +249,20 @@ def 触发到期(c: sqlite3.Connection, 进程号: str, 时刻: datetime | None 
             (ts, 证["令号"]),
         )
         if cur.rowcount != 1:
-            
+
             raise _幽灵("待时廊令缺失，到期整拒")
         c.execute("DELETE FROM 闹钟定时证 WHERE 进程号=?", (进程号,))
+        见证.清见证(c, 进程号, 证["令号"])
     return {
         "ok": True,
         "进程号": 进程号,
         "令号": 证["令号"],
         "火时刻": 证["火时刻"],
+        "火时刻摘要": 证["火时刻"][:6],
         "投递成败": True,
         "已投灯": True,
+        "见证有无": True,
+        "见证号": 见["见证号"],
     }
 
 
@@ -251,7 +286,7 @@ def 到期扫描(c: sqlite3.Connection, 时刻: datetime | None = None) -> dict:
 
 
 def 核证(c: sqlite3.Connection, 进程号: str) -> dict:
-    """核证口按进程交回：武装态、证据有无、火时刻摘要、已投灯、核对位。"""
+    """核证口按进程交回：进程号、火时刻摘要、见证有无、已投灯、核对符（禁毫秒/倒计时字段）。"""
     p = c.execute("SELECT 进程号,态 FROM 进程树 WHERE 进程号=?", (进程号,)).fetchone()
     if p is None:
         raise _幽灵(f"进程 {进程号} 不在树")
@@ -260,6 +295,7 @@ def 核证(c: sqlite3.Connection, 进程号: str) -> dict:
         "SELECT * FROM 信号廊 WHERE 目标进程号=? AND 令号 LIKE ? ORDER BY 投递时 DESC, 令号 DESC",
         (进程号, 令前缀 + "%"),
     ).fetchone()
+    见段 = 见证.核证段(c, 进程号)
     if 证 is not None:
         位合 = 证["核对位"] == _核对位(证["进程号"], 证["令号"], 证["火时刻"])
         return {
@@ -271,8 +307,14 @@ def 核证(c: sqlite3.Connection, 进程号: str) -> dict:
             "火时刻摘要": 证["火时刻"][:6],
             "核对位": 证["核对位"],
             "核对": 位合,
+            "核对符": 位合,
             "已投灯": False,
             "廊状态": "待时",
+            "见证有无": 见段["见证有无"],
+            "见证号": 见段["见证号"],
+            "见证时": 见段["见证时"],
+            "见证火时刻摘要": (见段["见证"] or {}).get("火时刻摘要"),
+            "见证段": 见段,
         }
     return {
         "进程号": 进程号,
@@ -283,8 +325,14 @@ def 核证(c: sqlite3.Connection, 进程号: str) -> dict:
         "火时刻摘要": None,
         "核对位": None,
         "核对": None,
+        "核对符": None,
         "已投灯": bool(廊 is not None and 廊["状态"] == "已投递"),
         "廊状态": 廊["状态"] if 廊 else None,
+        "见证有无": 见段["见证有无"],
+        "见证号": 见段["见证号"],
+        "见证时": 见段["见证时"],
+        "见证火时刻摘要": (见段["见证"] or {}).get("火时刻摘要"),
+        "见证段": 见段,
     }
 
 
@@ -349,7 +397,7 @@ def 幽灵扫描(c: sqlite3.Connection) -> list[dict]:
 
 
 def 演示抽证(c: sqlite3.Connection, 进程号: str) -> dict:
-    """仅供演示/负例夹具：抽掉墙钟证据行，廊令保留，模拟幽灵现场。"""
+    """仅供演示/负例夹具：抽掉墙钟证据行，廊令保留，模拟幽灵现场（幽灵到期缺口叠）。"""
     证 = c.execute("SELECT * FROM 闹钟定时证 WHERE 进程号=?", (进程号,)).fetchone()
     if 证 is None:
         raise _幽灵("无证据行可抽")
@@ -358,17 +406,11 @@ def 演示抽证(c: sqlite3.Connection, 进程号: str) -> dict:
     return {"ok": True, "进程号": 进程号, "抽掉令号": 证["令号"]}
 
 
-def _bf_gate_25(conn=None, 键: str = ""):
-    from app.modules import 武装见证 as _proof
-    ok = _proof.武装后再改时放行(conn, 键)
-    _ = _proof.登记证明(conn)
-    return ok
-
-
-def _bf_report_25(extra: dict | None = None) -> dict:
-    from app.modules import 武装见证 as _proof
-    data = _proof.巡检包({"scope": "reapbay", "nn": "25"})
-    if extra:
-        data.update(extra)
-    return data
+def 演示揭见证(c: sqlite3.Connection, 进程号: str) -> dict:
+    """仅供演示/负例夹具：揭武装见证留证据行，模拟见证缺口（武装见证缺口叠，与抽证分叠）。"""
+    try:
+        with 事务(c):
+            return 见证.演示揭见证(c, 进程号)
+    except 见证.见证异常 as e:
+        raise _转见证错(e) from e
 

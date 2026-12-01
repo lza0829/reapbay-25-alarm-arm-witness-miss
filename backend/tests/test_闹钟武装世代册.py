@@ -9,6 +9,7 @@ import json
 import os
 import sqlite3
 import tempfile
+import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -138,7 +139,7 @@ class 负例(unittest.TestCase):
     def test_收尸验差异键固定错码加火时刻前六位(self):
         self._登记()
         c = 连接()
-        火 = "2026-11-30T12:00:00Z"
+        火 = "2027-11-30T12:00:00Z"
         闹.武装(c, "301", 火)
         闹.演示抽证(c, "301")
         v = 进程信号收尸.校验收尸(c)
@@ -183,6 +184,7 @@ class 负例(unittest.TestCase):
         c = 连接()
         r1 = 闹.武装(c, "301", 未来(0))
         闹.取消(c, "301")
+        time.sleep(1.1)  # 再武装见证时严格新于旧
         r2 = 闹.武装(c, "301", 未来(0))
         
         cur = c.execute("UPDATE 信号廊 SET 状态='待时' WHERE 令号=?", (r1["令号"],))

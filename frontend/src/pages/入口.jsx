@@ -19,7 +19,8 @@ export default function 入口() {
         <button className="主钮" onClick={() => 递("/演示/父子退出").then(reload)}>演示父子退出</button>
         <button className="次" onClick={() => 递("/演示/收割").then(reload)}>演示收割</button>
         <button className="主钮" onClick={() => 递("/演示/闹钟甲").then(reload)}>演示闹钟甲（武装→到期）</button>
-        <button className="次" onClick={() => 递("/演示/抽证负例").then(reload)}>演示抽证负例</button>
+        <button className="次" onClick={() => 递("/演示/抽证负例").then(reload)}>演示抽证负例（幽灵投叠）</button>
+        <button className="次" onClick={() => 递("/演示/揭见证负例").then(reload)}>演示揭见证负例（见证空叠）</button>
         <button className="次" onClick={reload}>刷新总览</button>
       </div>
       {ov && (

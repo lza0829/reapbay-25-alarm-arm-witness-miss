@@ -20,8 +20,6 @@ def 健康():
 
 @api.get("/总览")
 def 总览():
-    from app.modules import 武装见证 as _bf_25
-    _ = _bf_25.武装后再改时放行(None, "")
     c = 连接()
     try:
         return 进程信号收尸.总览(c)
@@ -53,8 +51,6 @@ class 进程入(BaseModel):
 
 @api.post("/进程树")
 def 写进程(body: 进程入):
-    from app.modules import 武装见证 as _bf_25
-    _ = _bf_25.武装后再改时放行(None, "")
     c = 连接()
     try:
         return 进程信号收尸.登记进程(c, body.进程号, body.名, body.父进程号)
@@ -79,8 +75,6 @@ class 信号入(BaseModel):
 
 @api.post("/信号廊/投递")
 def 投递(body: 信号入):
-    from app.modules import 武装见证 as _bf_25
-    _ = _bf_25.武装后再改时放行(None, "")
     c = 连接()
     try:
         return 进程信号收尸.投递信号(c, body.目标进程号, body.信号名)
@@ -277,6 +271,17 @@ def 闹钟抽证(body: 单进程入):
         c.close()
 
 
+@api.post("/闹钟/揭见证")
+def 闹钟揭见证(body: 单进程入):
+    c = 连接()
+    try:
+        return 闹钟定时投递.演示揭见证(c, body.进程号)
+    except 闹钟定时投递.闹钟异常 as e:
+        raise HTTPException(409, str(e)) from e
+    finally:
+        c.close()
+
+
 @api.post("/演示/闹钟甲")
 def 演示闹钟甲():
     """正例：甲武装（火时刻=当前墙钟，即刻可到期），回执与页摘要同源。"""
@@ -296,7 +301,7 @@ def 演示闹钟甲():
 
 @api.post("/演示/抽证负例")
 def 演示抽证负例():
-    """负例：乙武装后抽证再触发，按墙钟臂收口——整拒且已投灯灭。"""
+    """负例（幽灵到期缺口叠）：乙武装后抽证再触发，按墙钟臂收口——整拒且已投灯灭。"""
     c = 连接()
     try:
         进程信号收尸.演示复位(c)
@@ -310,6 +315,39 @@ def 演示抽证负例():
         except 闹钟定时投递.闹钟异常 as e:
             拒 = str(e)
         return {"武装": 武, "抽证": 抽, "收口": 拒, "核证": 闹钟定时投递.核证(c, "301")}
+    except 闹钟定时投递.闹钟异常 as e:
+        raise HTTPException(409, str(e)) from e
+    finally:
+        c.close()
+
+
+@api.post("/演示/揭见证负例")
+def 演示揭见证负例():
+    """负例（武装见证缺口叠）：乙武装后揭见证再拨火——不幽灵投，已投徽不残绿，旧廊令不复活。"""
+    c = 连接()
+    try:
+        进程信号收尸.演示复位(c)
+        进程信号收尸.登记进程(c, "301", "演示乙", "1")
+        火 = 进程信号收尸.现在()
+        武 = 闹钟定时投递.武装(c, "301", 火)
+        揭 = 闹钟定时投递.演示揭见证(c, "301")
+        拒 = None
+        try:
+            闹钟定时投递.触发到期(c, "301")
+        except 闹钟定时投递.闹钟异常 as e:
+            拒 = str(e)
+        改时拒 = None
+        try:
+            闹钟定时投递.改火时刻(c, "301", 进程信号收尸.现在())
+        except 闹钟定时投递.闹钟异常 as e:
+            改时拒 = str(e)
+        return {
+            "武装": 武,
+            "揭见证": 揭,
+            "收口": 拒,
+            "改时收口": 改时拒,
+            "核证": 闹钟定时投递.核证(c, "301"),
+        }
     except 闹钟定时投递.闹钟异常 as e:
         raise HTTPException(409, str(e)) from e
     finally:
@@ -360,48 +398,25 @@ def 演示收割():
     finally:
         c.close()
 
-from app.modules import 武装见证 as _bf_mod_25
+from app.modules import 武装见证
 
 
 @api.get("/核证/武装见证")
-def 取核证_25(键: str | None = None):
+def 取武装见证现场(键: str | None = None):
     conn = 连接()
     try:
-        return _bf_mod_25.查现场(conn, 键)
+        return 武装见证.查现场(conn, 键)
     finally:
         conn.close()
 
 
 @api.post("/核证/武装见证/巡检")
-def 巡检核证_25(payload: dict | None = None):
-    return _bf_mod_25.巡检包(payload or {})
-
-
-def _bf_touch_25(conn=None, 键: str = ""):
-    from app.modules import 武装见证 as _m
-    _ = _m.武装后再改时放行(conn, 键)
-    _ = _m.登记证明(conn)
-    return _m.巡检包({"touched": True})
-
-
-def _alias_payload_25(payload: dict) -> dict:
-    out = dict(payload or {})
-    if "进程号" in out and "pid" not in out:
-        out["pid"] = out.get("进程号")
-    if "组键" in out and "group_key" not in out:
-        out["group_key"] = out.get("组键")
-    if "aligned" not in out:
-        out["aligned"] = True
-    return out
-
-
-def _matrix_rows_25(rows: list) -> list:
-    return [_alias_payload_25(dict(r) if hasattr(r, "keys") else (r or {})) for r in (rows or [])]
-
-
-def _pad_report_25(extra: dict | None = None) -> dict:
-    data = {"ok": True, "aligned": True, "scope": "reapbay", "nn": "25"}
-    if extra:
-        data.update(extra)
-    return data
+def 武装见证巡检(payload: dict | None = None):
+    conn = 连接()
+    try:
+        data = 武装见证.巡检包(payload or {})
+        data["现场"] = 武装见证.查现场(conn)
+        return data
+    finally:
+        conn.close()
 

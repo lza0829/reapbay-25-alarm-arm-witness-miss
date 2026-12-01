@@ -219,19 +219,22 @@ def 校验收尸(c: sqlite3.Connection, 进程号: str | None = None) -> dict:
         if p is None or p["态"] != "僵尸":
             多队.append(q["僵尸进程号"])
     valid = len(幽灵) == 0 and len(多队) == 0
-    from app.modules import 闹钟定时投递
+    from app.modules import 闹钟定时投递, 武装见证
 
     闹钟差异 = 闹钟定时投递.幽灵扫描(c)
-    valid = valid and len(闹钟差异) == 0
+    见证差异 = 武装见证.缺口扫描(c)
+    valid = valid and len(闹钟差异) == 0 and len(见证差异) == 0
     out = {
         "valid": valid,
         "口径": 口径名,
         "闹钟口径": 闹钟定时投递.口径名,
+        "见证口径": 武装见证.口径名,
         "僵尸数": len(僵尸),
         "待收数": len(待收),
         "幽灵僵尸无队": 幽灵,
         "队列无对应僵尸": 多队,
         "闹钟幽灵投差异": 闹钟差异,
+        "武装见证差异": 见证差异,
     }
     if 进程号:
         out["焦点"] = dict(
@@ -241,6 +244,8 @@ def 校验收尸(c: sqlite3.Connection, 进程号: str | None = None) -> dict:
 
 
 def 总览(c: sqlite3.Connection) -> dict:
+    from app.modules import 武装见证
+
     return {
         "进程": c.execute("SELECT COUNT(*) n FROM 进程树").fetchone()["n"],
         "运行": c.execute("SELECT COUNT(*) n FROM 进程树 WHERE 态='运行'").fetchone()["n"],
@@ -249,6 +254,7 @@ def 总览(c: sqlite3.Connection) -> dict:
         "信号在途": c.execute("SELECT COUNT(*) n FROM 信号廊 WHERE 状态='已投递'").fetchone()["n"],
         "待收队列": c.execute("SELECT COUNT(*) n FROM 收割队列 WHERE 状态='待收'").fetchone()["n"],
         "闹钟武装": c.execute("SELECT COUNT(*) n FROM 闹钟定时证").fetchone()["n"],
+        "武装见证在册": 武装见证.在册数(c),
         "空桩": c.execute("SELECT COUNT(*) n FROM 空桩").fetchone()["n"],
     }
 
